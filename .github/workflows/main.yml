@@ -1,0 +1,54 @@
+name: Linux-RDP
+
+on:
+  workflow_dispatch:
+
+jobs:
+  linux-rdp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360   # 6 ชั่วโมง
+
+    steps:
+      - name: Update system
+        run: |
+          sudo apt update
+
+      - name: Install Desktop + xRDP
+        run: |
+          sudo apt install -y ubuntu-desktop xrdp
+          sudo systemctl enable xrdp
+          sudo systemctl restart xrdp
+
+      - name: Create RDP User
+        run: |
+          sudo useradd -m rdp
+          echo "rdp:rdp12345" | sudo chpasswd
+          sudo usermod -aG sudo rdp
+          echo "RDP_USER=rdp" >> $GITHUB_ENV
+          echo "RDP_PASS=rdp12345" >> $GITHUB_ENV
+
+      - name: Install Tailscale
+        run: |
+          curl -fsSL https://tailscale.com/install.sh | sh
+
+      - name: Connect Tailscale
+        run: |
+          sudo tailscale up \
+            --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} \
+            --hostname=gh-linux-${{ github.run_id }}
+
+          IP=$(tailscale ip -4)
+          echo "TAILSCALE_IP=$IP" >> $GITHUB_ENV
+
+      - name: Info
+        run: |
+          echo "======================"
+          echo "Linux RDP Ready"
+          echo "IP: $TAILSCALE_IP"
+          echo "User: $RDP_USER"
+          echo "Pass: $RDP_PASS"
+          echo "======================"
+
+      - name: Keep Alive
+        run: |
+          while true; do sleep 300; done
